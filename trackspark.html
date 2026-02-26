@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TrackSpark</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root{
+      --bg:#07090d;--panel:#0d1117;--card:#111820;--border:#1c2535;
+      --accent:#f97316;--accentlo:rgba(249,115,22,0.12);--blue:#38bdf8;
+      --green:#22c55e;--red:#ef4444;--text:#cbd5e1;--muted:#475569;--white:#f1f5f9;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-weight:300;min-height:100vh;display:flex;flex-direction:column;}
+
+    /* HEADER */
+    header{border-bottom:1px solid var(--border);padding:0 20px;height:54px;display:flex;align-items:center;justify-content:space-between;background:var(--panel);position:sticky;top:0;z-index:900;}
+    .logo{display:flex;align-items:center;gap:8px;}
+    .logo-icon{width:28px;height:28px;background:var(--accent);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;box-shadow:0 0 14px rgba(249,115,22,0.5);animation:glow 2s ease-in-out infinite;}
+    @keyframes glow{0%,100%{box-shadow:0 0 14px rgba(249,115,22,0.4);}50%{box-shadow:0 0 24px rgba(249,115,22,0.8);}}
+    .logo-text{font-family:'Orbitron',monospace;font-weight:900;font-size:0.95rem;color:var(--white);}
+    .logo-text span{color:var(--accent);}
+    .hdr-right{display:flex;align-items:center;gap:10px;}
+    .pill{display:flex;align-items:center;gap:5px;padding:4px 10px;border-radius:20px;border:1px solid var(--border);font-size:0.65rem;font-weight:500;letter-spacing:0.05em;transition:all 0.3s;}
+    .pill.on{border-color:var(--green);color:var(--green);}
+    .pill.off{border-color:var(--red);color:var(--red);}
+    .dot{width:5px;height:5px;border-radius:50%;background:currentColor;animation:blink 1.4s ease-in-out infinite;}
+    @keyframes blink{0%,100%{opacity:1;}50%{opacity:0.3;}}
+    .user-lbl{font-size:0.65rem;color:var(--muted);font-weight:500;}
+    .logout-btn{background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);font-size:0.65rem;padding:4px 9px;cursor:pointer;transition:all 0.2s;}
+    .logout-btn:hover{color:var(--red);border-color:var(--red);}
+
+    /* LAYOUT */
+    .main{flex:1;display:grid;grid-template-columns:290px 1fr;}
+
+    /* SIDEBAR */
+    .sidebar{border-right:1px solid var(--border);padding:16px 14px;display:flex;flex-direction:column;gap:12px;background:var(--panel);overflow-y:auto;}
+    .slabel{font-size:0.58rem;font-weight:600;letter-spacing:0.18em;color:var(--muted);text-transform:uppercase;margin-bottom:6px;}
+
+    /* CARDS */
+    .dcard{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:13px;position:relative;overflow:hidden;}
+    .dcard::after{content:'';position:absolute;top:0;left:-100%;height:2px;width:100%;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:scan 2.5s linear infinite;}
+    @keyframes scan{to{left:100%;}}
+    .dname{font-family:'Orbitron',monospace;font-size:0.8rem;font-weight:700;color:var(--white);margin-bottom:3px;}
+    .did{font-size:0.62rem;color:var(--muted);font-family:monospace;margin-bottom:10px;}
+    .dbadge{font-size:0.55rem;font-weight:600;padding:2px 6px;border-radius:4px;background:var(--accentlo);color:var(--accent);border:1px solid rgba(249,115,22,0.3);float:right;margin-top:-2px;}
+    .srow{display:flex;align-items:flex-end;gap:3px;}
+    .sbar{width:5px;border-radius:2px;transition:background 0.3s;}
+    .sbar.on{background:var(--accent);}
+    .sbar.off{background:var(--border);}
+    .slbl{font-family:monospace;font-size:0.68rem;color:var(--accent);margin-left:7px;align-self:center;}
+
+    .ccard{background:var(--card);border:1px solid var(--border);border-radius:10px;overflow:hidden;}
+    .crow{display:flex;justify-content:space-between;align-items:center;padding:8px 13px;border-bottom:1px solid var(--border);}
+    .crow:last-child{border-bottom:none;}
+    .ckey{font-size:0.6rem;font-weight:600;letter-spacing:0.1em;color:var(--muted);}
+    .cval{font-family:monospace;font-size:0.76rem;color:var(--blue);transition:color 0.3s;}
+    .cval.flash{color:var(--white);}
+
+    .bcard{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:13px;}
+    .bbtn{width:100%;padding:12px;background:transparent;border:1px solid var(--accent);border-radius:8px;color:var(--accent);font-family:'Orbitron',monospace;font-size:0.7rem;font-weight:700;letter-spacing:0.12em;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:7px;}
+    .bbtn:hover{background:var(--accentlo);box-shadow:0 0 18px rgba(249,115,22,0.2);}
+    .bbtn.buzzing{background:var(--accent);color:#fff;box-shadow:0 0 28px rgba(249,115,22,0.5);animation:shake 0.4s ease;}
+    @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-3px);}75%{transform:translateX(3px);}}
+    .bstatus{font-size:0.64rem;color:var(--muted);text-align:center;margin-top:7px;min-height:15px;}
+
+    .rfwrap{margin-top:auto;padding-top:12px;border-top:1px solid var(--border);}
+    .rftrack{height:2px;background:var(--border);border-radius:1px;overflow:hidden;margin-bottom:7px;}
+    .rfill{height:100%;background:linear-gradient(90deg,var(--accent),var(--blue));border-radius:1px;transform-origin:left;animation:cd 10s linear infinite;}
+    @keyframes cd{from{transform:scaleX(1);}to{transform:scaleX(0);}}
+    .lupdate{font-size:0.64rem;color:var(--muted);display:flex;justify-content:space-between;}
+    .lupdate span{color:var(--text);}
+
+    /* MAP */
+    .mapwrap{position:relative;background:#050709;}
+    #map{width:100%;height:100%;min-height:600px;}
+    .leaflet-tile{filter:brightness(0.45) saturate(0.5) hue-rotate(185deg);}
+    .mtitle{position:absolute;top:12px;left:12px;background:rgba(13,17,23,0.92);border:1px solid var(--border);border-radius:10px;padding:8px 12px;backdrop-filter:blur(8px);z-index:500;display:flex;align-items:center;gap:7px;}
+    .mtitle-text{font-family:'Orbitron',monospace;font-size:0.65rem;font-weight:700;color:var(--white);letter-spacing:0.1em;}
+    .mping{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px rgba(249,115,22,0.8);animation:blink 1.4s ease-in-out infinite;}
+    .moverlay{position:absolute;top:12px;right:12px;background:rgba(13,17,23,0.92);border:1px solid var(--border);border-radius:10px;padding:9px 13px;backdrop-filter:blur(8px);z-index:500;min-width:148px;}
+    .mrow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 0;font-size:0.63rem;}
+    .mkey{color:var(--muted);font-weight:500;letter-spacing:0.08em;}
+    .mval{color:var(--blue);font-family:monospace;font-size:0.67rem;}
+    .ts-marker{width:18px;height:18px;background:var(--accent);border:2px solid #fff;border-radius:50%;box-shadow:0 0 14px rgba(249,115,22,0.9);animation:mglow 2s ease-in-out infinite;}
+    @keyframes mglow{0%,100%{box-shadow:0 0 14px rgba(249,115,22,0.9);}50%{box-shadow:0 0 28px rgba(249,115,22,1),0 0 50px rgba(249,115,22,0.4);}}
+
+    footer{border-top:1px solid var(--border);padding:8px 20px;font-size:0.6rem;color:var(--muted);background:var(--panel);display:flex;justify-content:space-between;align-items:center;}
+    .fbrand{font-family:'Orbitron',monospace;font-weight:700;font-size:0.57rem;color:var(--accent);letter-spacing:0.1em;}
+
+    @media(max-width:768px){
+      .main{grid-template-columns:1fr;}
+      #map{min-height:320px;}
+      .sidebar{border-right:none;border-bottom:1px solid var(--border);}
+      .mtitle{display:none;}
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div class="logo-text">Track<span>Spark</span></div>
+  </div>
+  <div class="hdr-right">
+    <div class="pill on" id="pill"><div class="dot"></div><span id="conn-lbl">CONNECTED</span></div>
+    <span class="user-lbl" id="user-lbl"></span>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+</header>
+
+<div class="main">
+  <div class="sidebar">
+
+    <div>
+      <div class="slabel">Tracker Device</div>
+      <div class="dcard">
+        <span class="dbadge">BLE · GPS</span>
+        <div class="dname">SPARK-01</div>
+        <div class="did">ESP32 · A4:CF:12:7E:3B:91</div>
+        <div class="srow" id="sbars">
+          <div class="sbar on" style="height:8px"></div>
+          <div class="sbar on" style="height:13px"></div>
+          <div class="sbar on" style="height:18px"></div>
+          <div class="sbar off" style="height:23px"></div>
+          <div class="sbar off" style="height:28px"></div>
+          <div class="slbl" id="rssi">-62 dBm</div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="slabel">GPS Coordinates</div>
+      <div class="ccard">
+        <div class="crow"><span class="ckey">LATITUDE</span><span class="cval" id="lat">14.864400</span></div>
+        <div class="crow"><span class="ckey">LONGITUDE</span><span class="cval" id="lng">120.963300</span></div>
+        <div class="crow"><span class="ckey">ALTITUDE</span><span class="cval" id="alt">18.0 m</span></div>
+        <div class="crow"><span class="ckey">ACCURACY</span><span class="cval" id="acc">±3.2 m</span></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="slabel">Remote Alert</div>
+      <div class="bcard">
+        <button class="bbtn" id="bbtn" onclick="triggerBuzz()">🔔 TRIGGER BUZZ</button>
+        <div class="bstatus" id="bstatus">READY</div>
+      </div>
+    </div>
+
+    <div class="rfwrap">
+      <div class="rftrack"><div class="rfill" id="rfill"></div></div>
+      <div class="lupdate"><span>LAST UPDATE</span><span id="ltime">just now</span></div>
+    </div>
+
+  </div>
+
+  <div class="mapwrap">
+    <div id="map"></div>
+    <div class="mtitle"><div class="mping"></div><div class="mtitle-text">LIVE TRACKING</div></div>
+    <div class="moverlay">
+      <div class="mrow"><span class="mkey">LOCATION</span><span class="mval">Pandi, Bulacan</span></div>
+      <div class="mrow"><span class="mkey">RANGE</span><span class="mval">30 m BLE</span></div>
+      <div class="mrow"><span class="mkey">STATUS</span><span class="mval" id="rstatus">IN RANGE</span></div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span class="fbrand">⚡ TRACKSPARK</span>
+  <span>Bunsuran NHS · Pandi, Bulacan</span>
+  <span id="ftime"></span>
+</footer>
+
+<script>
+  // ── AUTH ─────────────────────────────────────────────────
+  var usr = sessionStorage.getItem('ts_user');
+  if (!usr) { location.href = 'login.html'; }
+  document.getElementById('user-lbl').textContent = (usr || '').toUpperCase();
+  function logout() { sessionStorage.removeItem('ts_user'); location.href = 'login.html'; }
+
+  // ── CONFIG ───────────────────────────────────────────────
+  // *** IMPORTANT: Change this to the IP shown in your ESP32 Serial Monitor ***
+  var ESP32_IP  = '10.169.166.42';
+  var BUZZ_URL  = 'http://' + ESP32_IP + '/buzz';
+  var REFRESH   = 10000;
+
+  // ── HARDCODED GPS — Bunsuran NHS, Pandi, Bulacan ─────────
+  var BASE_LAT = 14.8644;
+  var BASE_LNG = 120.9633;
+
+  // ── MAP ──────────────────────────────────────────────────
+  var map = L.map('map', { zoomControl: true }).setView([BASE_LAT, BASE_LNG], 17);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  }).addTo(map);
+
+  var mIcon = L.divIcon({ className: 'ts-marker', iconSize: [18, 18] });
+  var marker = L.marker([BASE_LAT, BASE_LNG], { icon: mIcon }).addTo(map);
+
+  L.circle([BASE_LAT, BASE_LNG], {
+    radius: 30, color: '#f97316', fillColor: '#f97316',
+    fillOpacity: 0.05, weight: 1, dashArray: '5 5'
+  }).addTo(map);
+
+  // ── SIMULATED DATA ───────────────────────────────────────
+  function tick() {
+    var d = {
+      lat:  BASE_LAT + (Math.random() - 0.5) * 0.0001,
+      lng:  BASE_LNG + (Math.random() - 0.5) * 0.0001,
+      alt:  (18.0  + (Math.random() - 0.5) * 0.3).toFixed(1),
+      acc:  (3.2   + (Math.random() - 0.5) * 0.2).toFixed(1),
+      rssi: Math.round(-62 + (Math.random() - 0.5) * 8)
+    };
+    flash('lat', d.lat.toFixed(6));
+    flash('lng', d.lng.toFixed(6));
+    flash('alt', d.alt + ' m');
+    flash('acc', '±' + d.acc + ' m');
+    marker.setLatLng([d.lat, d.lng]);
+    updateSignal(d.rssi);
+    document.getElementById('ltime').textContent = new Date().toLocaleTimeString();
+    var inRange = d.rssi > -70;
+    var rs = document.getElementById('rstatus');
+    rs.textContent = inRange ? 'IN RANGE' : 'WEAK SIGNAL';
+    rs.style.color  = inRange ? '#38bdf8'  : '#ef4444';
+    restartBar();
+  }
+
+  function flash(id, val) {
+    var el = document.getElementById(id);
+    el.textContent = val;
+    el.classList.add('flash');
+    setTimeout(function(){ el.classList.remove('flash'); }, 500);
+  }
+
+  function updateSignal(rssi) {
+    document.getElementById('rssi').textContent = rssi + ' dBm';
+    var str = rssi > -50 ? 5 : rssi > -60 ? 4 : rssi > -70 ? 3 : rssi > -80 ? 2 : 1;
+    var bars = document.querySelectorAll('#sbars .sbar');
+    bars.forEach(function(b, i) {
+      b.classList.toggle('on', i < str);
+      b.classList.toggle('off', i >= str);
+    });
+  }
+
+  function restartBar() {
+    var bar = document.getElementById('rfill');
+    bar.style.animation = 'none';
+    void bar.offsetWidth;
+    bar.style.animation = 'cd ' + (REFRESH / 1000) + 's linear forwards';
+  }
+
+  // ── BUZZ ─────────────────────────────────────────────────
+  function triggerBuzz() {
+    var btn = document.getElementById('bbtn');
+    var st  = document.getElementById('bstatus');
+    if (btn.classList.contains('buzzing')) return;
+
+    btn.classList.add('buzzing');
+    btn.textContent  = '🔔 BUZZING...';
+    st.textContent   = 'SENDING COMMAND...';
+    st.style.color   = '#f97316';
+
+    fetch(BUZZ_URL, { method: 'POST', mode: 'no-cors' })
+      .then(function() {
+        st.textContent = 'COMMAND DELIVERED ✓';
+        st.style.color = '#22c55e';
+      })
+      .catch(function() {
+        st.textContent = 'FAILED — check hotspot connection';
+        st.style.color = '#ef4444';
+      })
+      .finally(function() {
+        setTimeout(function() {
+          btn.classList.remove('buzzing');
+          btn.textContent = '🔔 TRIGGER BUZZ';
+          st.textContent  = 'READY';
+          st.style.color  = '';
+        }, 2500);
+      });
+  }
+
+  // ── CLOCK ────────────────────────────────────────────────
+  setInterval(function() {
+    document.getElementById('ftime').textContent = new Date().toLocaleTimeString();
+  }, 1000);
+
+  // ── START ────────────────────────────────────────────────
+  tick();
+  setInterval(tick, REFRESH);
+</script>
+</body>
+</html>
